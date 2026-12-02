@@ -1,0 +1,35 @@
+MÉDIATOR : mise en ligne puis appli Android
+===========================================
+
+1. Créer le dépôt
+   - Sur GitHub (compte Guy-Talele) : « + », puis « New repository ».
+   - Nom : mediator. Cochez Public. « Create repository ».
+   - « uploading an existing file » (ou « Add file », puis « Upload files ») :
+     depuis l'ordinateur, glissez TOUT le contenu du pack, y compris le dossier
+     « fonts ». Le dossier « pour-l-apk » ne sert que plus tard : ne le déposez pas ici.
+   - « Commit changes ».
+
+2. Publier
+   - Settings, puis Pages : « Deploy from a branch », branche main, dossier / (root), Save.
+   - Attendez la coche verte dans l'onglet Actions (une à deux minutes).
+
+3. Essayer sur le téléphone
+   - Ouvrez Chrome et TAPEZ l'adresse dans la barre : guy-talele.github.io/mediator/
+     Ne touchez pas un lien vers cette adresse : Bike-GPS gère tout le site
+     guy-talele.github.io et s'ouvrirait à la place.
+   - Importez quelques morceaux (bouton +). Les fichiers sont copiés dans l'appli.
+
+4. Plus tard : l'APK (comme pour le compteur)
+   - PWABuilder : https://guy-talele.github.io/mediator/, puis Package For Stores, puis Android.
+   - Package ID : io.github.guy_talele.mediator
+     (SURTOUT PAS io.github.guy_talele.twa : cela remplacerait Bike-GPS).
+   - App name et Launcher name : Médiator. App version code : 1.
+   - Location delegation : désactivée (inutile ici).
+   - Signing key : « Use mine », avec signing.keystore et les mots de passe de
+     signing-key-info.txt.
+   - Dans le dépôt guy-talele.github.io, remplacez .well-known/assetlinks.json par
+     le fichier du dossier « pour-l-apk » : il déclare Bike-GPS ET Médiator.
+   - Installez l'APK.
+
+Mises à jour : remplacez les fichiers dans le dépôt mediator. L'appli les récupère
+toute seule et affiche la nouvelle version au lancement suivant.

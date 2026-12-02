@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Médiator</title>
+<meta name="description" content="Lecteur de musique : bibliothèque, égaliseur, paroles, radios et outils de travail à la guitare">
+<meta name="theme-color" content="#16110D">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<script>
+  try { const t = JSON.parse(localStorage.getItem('med.settings') || '{}').theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5.5 6.3v11.4a.9.9 0 0 0 1.4.75l8.3-5.7a.9.9 0 0 0 0-1.5L6.9 5.55a.9.9 0 0 0-1.4.75z" fill="currentColor" stroke="none"/><rect x="16.5" y="5.5" width="2.6" height="13" rx="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18.5 6.3v11.4a.9.9 0 0 1-1.4.75l-8.3-5.7a.9.9 0 0 1 0-1.5l8.3-5.7a.9.9 0 0 1 1.4.75z" fill="currentColor" stroke="none"/><rect x="4.9" y="5.5" width="2.6" height="13" rx="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.4c2 0 3.2 1 4.2 2.8l2.6 4.6c1 1.7 2.2 2.6 4.2 2.6H21M3 17h3.4c1.4 0 2.4-.5 3.2-1.4M14.4 8.4c.8-.9 1.8-1.4 3.2-1.4H21M18.6 4.6 21 7l-2.4 2.4M18.6 14.6 21 17l-2.4 2.4"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5H19M16.6 4.1 19 6.5l-2.4 2.4M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5H5M7.4 19.9 5 17.5l2.4-2.4"/></symbol>
+  <symbol id="i-repeat1" viewBox="0 0 24 24"><path d="M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5H19M16.6 4.1 19 6.5l-2.4 2.4M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5H5M7.4 19.9 5 17.5l2.4-2.4"/><path d="M11 10.6 12.4 9.8v4.6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" fill="currentColor"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h8"/><path d="M15.5 14.2v5.6l4.6-2.8z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5 4.5h14a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-8l-4.2 3.5V16H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M8 8.8h8M8 12h5"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="M12 21c-2.7-2.7-7.6-8.9-7.6-12.6C4.4 5.1 8 3 12 3s7.6 2.1 7.6 5.4C19.6 12.1 14.7 18.3 12 21z"/><path d="M9.6 9.4 12 12l2.4-2.6"/></symbol>
+  <symbol id="i-eq" viewBox="0 0 24 24"><path d="M6 4v5.5M6 13.5V20M12 4v1.5M12 9.5V20M18 4v8.5M18 16.5V20"/><circle cx="6" cy="11.5" r="2"/><circle cx="12" cy="7.5" r="2"/><circle cx="18" cy="14.5" r="2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m20 20-4.6-4.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></symbol>
+  <symbol id="i-up-arrow" viewBox="0 0 24 24"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5"/></symbol>
+  <symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v13.5M6.5 13l5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="11.5" rx="2"/><path d="M7 8.5 16.5 4"/><circle cx="15.5" cy="14.2" r="2.6"/><path d="M7 12.5h3.5M7 16h3.5"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4.5v15M9 4.5v15"/><path d="m12.6 5.2 2.8-.9 4.6 14.3-2.8.9z"/></symbol>
+  <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h11M4 10.5h11M4 15h6.5"/><circle cx="15.8" cy="17.3" r="2.4"/><path d="M18.2 17.3V8.6l2.3-.9"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 4h4M6.8 7l.9 12.2a1 1 0 0 0 1 .9h6.6a1 1 0 0 0 1-.9L17.2 7M10 11v5.5M14 11v5.5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h4L19 9a2.1 2.1 0 0 0-3-3L5.5 16.5z"/><path d="m14.5 7.5 3 3"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.3l-4.8 2.6.9-5.4-3.9-3.8 5.4-.8z"/></symbol>
+  <symbol id="i-star-fill" viewBox="0 0 24 24"><path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.3l-4.8 2.6.9-5.4-3.9-3.8 5.4-.8z" fill="currentColor"/></symbol>
+  <symbol id="i-playnext" viewBox="0 0 24 24"><path d="M4 7h10M4 12h10M4 17h6"/><path d="M15.5 14.5v5.8l4.7-2.9z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-addqueue" viewBox="0 0 24 24"><path d="M4 7h12M4 12h12M4 17h7"/><path d="M17.5 14v6M14.5 17h6"/></symbol>
+  <symbol id="i-album" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-artist" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6.5l10-2V16"/><circle cx="6.6" cy="18" r="2.4"/><circle cx="16.6" cy="16" r="2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="topbar" id="topbar"></header>
+  <main class="view" id="view" tabindex="-1"></main>
+  <div class="mini" id="mini" hidden>
+    <div class="mini-prog" aria-hidden="true"><i id="miniProg"></i></div>
+    <button class="mini-open" id="miniOpen" type="button" aria-label="Ouvrir la lecture en cours">
+      <span class="mini-cover" id="miniCover"></span>
+      <span class="mini-text"><span class="mini-title" id="miniTitle"></span><span class="mini-sub" id="miniSub"></span></span>
+    </button>
+    <button class="icon-btn" id="miniPlay" type="button" aria-label="Lecture"><svg class="ic"><use href="#i-play"/></svg></button>
+    <button class="icon-btn" id="miniNext" type="button" aria-label="Titre suivant"><svg class="ic"><use href="#i-next"/></svg></button>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <button class="tab" type="button" data-tab="library"><svg class="ic"><use href="#i-library"/></svg><span>Bibliothèque</span></button>
+    <button class="tab" type="button" data-tab="playlists"><svg class="ic"><use href="#i-playlist"/></svg><span>Playlists</span></button>
+    <button class="tab" type="button" data-tab="radios"><svg class="ic"><use href="#i-radio"/></svg><span>Radios</span></button>
+    <button class="tab" type="button" data-tab="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Réglages</span></button>
+  </nav>
+</div>
+
+<section class="np" id="np" aria-label="Lecture en cours" aria-hidden="true">
+  <div class="np-bg" aria-hidden="true"></div>
+  <div class="np-inner">
+    <div class="np-top">
+      <button class="icon-btn" id="npClose" type="button" aria-label="Réduire la lecture en cours"><svg class="ic"><use href="#i-down"/></svg></button>
+      <div class="np-ctx"><span id="npCtx"></span></div>
+      <button class="icon-btn" id="npMore" type="button" aria-label="Options du titre"><svg class="ic"><use href="#i-more"/></svg></button>
+    </div>
+    <div class="np-stage" id="npStage">
+      <div class="np-cover" id="npCover"></div>
+      <div class="np-lyrics" id="npLyrics" hidden></div>
+    </div>
+    <div class="np-meta">
+      <div class="np-titles"><h2 id="npTitle">Aucun titre</h2><p id="npArtist"></p></div>
+      <button class="icon-btn" id="npFav" type="button" aria-pressed="false" aria-label="Ajouter aux favoris"><svg class="ic"><use href="#i-heart"/></svg></button>
+    </div>
+    <div class="np-badges" id="npBadges"></div>
+    <div class="np-seek" id="npSeek">
+      <canvas class="np-wave" id="npWave" tabindex="0" role="slider" aria-label="Position dans le titre" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+      <div class="np-times"><span id="npCur">0:00</span><span id="npDur">0:00</span></div>
+    </div>
+    <div class="np-live" id="npLive" hidden><i aria-hidden="true"></i>En direct</div>
+    <div class="np-ctrl">
+      <button class="icon-btn ctl" id="npShuffle" type="button" aria-pressed="false" aria-label="Lecture aléatoire"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+      <button class="icon-btn ctl big" id="npPrev" type="button" aria-label="Titre précédent"><svg class="ic"><use href="#i-prev"/></svg></button>
+      <button class="play-big" id="npPlay" type="button" aria-label="Lecture"><svg class="ic"><use href="#i-play"/></svg></button>
+      <button class="icon-btn ctl big" id="npNext" type="button" aria-label="Titre suivant"><svg class="ic"><use href="#i-next"/></svg></button>
+      <button class="icon-btn ctl" id="npRepeat" type="button" aria-label="Répétition désactivée"><svg class="ic"><use href="#i-repeat"/></svg></button>
+    </div>
+    <div class="np-tools">
+      <button class="tool" id="tQueue" type="button"><svg class="ic"><use href="#i-queue"/></svg><span>À suivre</span></button>
+      <button class="tool" id="tLyrics" type="button" aria-pressed="false"><svg class="ic"><use href="#i-lyrics"/></svg><span>Paroles</span></button>
+      <button class="tool" id="tGuitar" type="button"><svg class="ic"><use href="#i-pick"/></svg><span>Guitare</span></button>
+      <button class="tool" id="tEq" type="button"><svg class="ic"><use href="#i-eq"/></svg><span>Égaliseur</span></button>
+      <button class="tool" id="tSleep" type="button"><svg class="ic"><use href="#i-moon"/></svg><span>Veille</span></button>
+    </div>
+  </div>
+</section>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet-head">
+    <h2 id="sheetTitle"></h2>
+    <button class="icon-btn" id="sheetClose" type="button" aria-label="Fermer"><svg class="ic"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="fileIn" multiple accept="audio/*,.mp3,.m4a,.flac,.ogg,.opus,.wav,.aac,.lrc" hidden>
+<input type="file" id="dirIn" multiple webkitdirectory hidden>
+<input type="file" id="lrcIn" hidden>
+<input type="file" id="jsonIn" accept="application/json,.json" hidden>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
