@@ -2,6 +2,9 @@
 import { readTags, parseLrc, hasStamps } from './tags.js';
 import { Engine, EQ_FREQS, dbToGain, eqResponse } from './engine.js';
 
+// Numéro affiché dans Réglages, À propos : à changer à chaque mise à jour
+const APP_VERSION = 'version 1.1 du 2 décembre 2026';
+
 // ============================================================ Outils
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -2377,7 +2380,7 @@ function renderSettings(inner, title) {
         h('button', { class: 'btn', type: 'button', onclick: () => { const inp = $('#jsonIn'); inp.value = ''; inp.click(); } }, icon('import'), 'Restaurer')))));
 
   inner.append(group('À propos',
-    h('div', {}, h('small', { class: 'hint', style: 'margin-top:8px', text: 'Médiator, version 1.0. Paroles en ligne : LRCLIB. Annuaire des radios : Radio Browser. Police : Bricolage Grotesque (licence libre OFL).' }))));
+    h('div', {}, h('small', { class: 'hint', style: 'margin-top:8px', text: 'Médiator, ' + APP_VERSION + '. Paroles en ligne : LRCLIB. Annuaire des radios : Radio Browser. Police : Bricolage Grotesque (licence libre OFL).' }))));
 }
 async function eraseAll() {
   pause();
