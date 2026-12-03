@@ -464,10 +464,18 @@ dialog.sheet::backdrop { background: var(--scrim); }
 .rrow .fav[aria-pressed="true"] { color: var(--accent); }
 .rrow.playing .ttitle { color: var(--accent); }
 .rrow.playing .bars { display: inline-flex; }
+.rrow .rmore { width: 40px; color: var(--muted); }
+.rl-chips { margin: 2px 0 10px; }
+.rl-chips .chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; }
+.chip-n { font-size: .78rem; font-variant-numeric: tabular-nums; opacity: .7; }
+.chip.add { border-style: dashed; color: var(--accent); gap: 4px; padding-left: 10px; }
+.chip.add .ic { width: 18px; height: 18px; }
+.rl-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.more-row { display: flex; justify-content: center; margin: 14px 0 6px; }
 .radio-search { display: grid; gap: 10px; margin-bottom: 8px; }
 .radio-search .row { display: flex; gap: 8px; }
-.radio-search .row .field { flex: 1; }
-.radio-search select.field { flex: none; width: auto; padding-right: 8px; }
+.radio-search .row .field { flex: 1; min-width: 0; }
+.radio-search select.field { flex: 0 1 auto; width: auto; max-width: 46%; padding-right: 8px; text-overflow: ellipsis; }
 .note { margin: 10px 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
 
 /* Réglages */
