@@ -472,6 +472,11 @@ dialog.sheet::backdrop { background: var(--scrim); }
 .tv-cats .chip { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .tvrow .rlogo { width: 56px; aspect-ratio: 16 / 10; }
 .tvrow .trow-main { grid-template-columns: 56px minmax(0, 1fr) auto; }
+.qrow.tvrow .trow-main { grid-template-columns: 56px minmax(0, 1fr); }
+.sub-h { margin: 16px 0 4px; font-size: .95rem; font-weight: 700; color: var(--muted); }
+a.trow-main { color: inherit; text-decoration: none; }
+.tvrow.official .tsub, .tvrow.official .ttitle { white-space: normal; }
+.tvrow.official .tdur { color: var(--accent); padding-right: 10px; }
 .tv-tags { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .tv-tag { font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
 .mode-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin: 2px 0 14px; }
