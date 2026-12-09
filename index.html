@@ -38,6 +38,8 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></symbol>
   <symbol id="i-up-arrow" viewBox="0 0 24 24"><path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5"/></symbol>
   <symbol id="i-down-arrow" viewBox="0 0 24 24"><path d="M12 5v13.5M6.5 13l5.5 5.5 5.5-5.5"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.2"/><path d="M8.5 21.5h7M12 18.5v3M8 2.5l4 3 4-3"/></symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-radio" viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="11.5" rx="2"/><path d="M7 8.5 16.5 4"/><circle cx="15.5" cy="14.2" r="2.6"/><path d="M7 12.5h3.5M7 16h3.5"/></symbol>
   <symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4.5v15M9 4.5v15"/><path d="m12.6 5.2 2.8-.9 4.6 14.3-2.8.9z"/></symbol>
   <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h11M4 10.5h11M4 15h6.5"/><circle cx="15.8" cy="17.3" r="2.4"/><path d="M18.2 17.3V8.6l2.3-.9"/></symbol>
@@ -74,6 +76,7 @@
     <button class="tab" type="button" data-tab="library"><svg class="ic"><use href="#i-library"/></svg><span>Bibliothèque</span></button>
     <button class="tab" type="button" data-tab="playlists"><svg class="ic"><use href="#i-playlist"/></svg><span>Playlists</span></button>
     <button class="tab" type="button" data-tab="radios"><svg class="ic"><use href="#i-radio"/></svg><span>Radios</span></button>
+    <button class="tab" type="button" data-tab="tv"><svg class="ic"><use href="#i-tv"/></svg><span>TV</span></button>
     <button class="tab" type="button" data-tab="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Réglages</span></button>
   </nav>
 </div>
@@ -115,6 +118,25 @@
       <button class="tool" id="tSleep" type="button"><svg class="ic"><use href="#i-moon"/></svg><span>Veille</span></button>
     </div>
   </div>
+</section>
+
+<section class="tvp" id="tvp" aria-label="Télévision" aria-hidden="true" hidden>
+  <div class="tvp-head">
+    <button class="icon-btn" id="tvClose" type="button" aria-label="Fermer la télévision"><svg class="ic"><use href="#i-down"/></svg></button>
+    <div class="tvp-title"><b id="tvName"></b><span id="tvSub"></span></div>
+    <button class="icon-btn" id="tvFav" type="button" aria-label="Ajouter aux chaînes favorites" aria-pressed="false"><svg class="ic"><use href="#i-star"/></svg></button>
+  </div>
+  <div class="tvp-screen" id="tvScreen">
+    <video id="tvVideo" playsinline controls preload="none"></video>
+    <div class="tvp-state" id="tvState" aria-live="polite"></div>
+  </div>
+  <div class="tvp-ctrl">
+    <button class="icon-btn big" id="tvPrev" type="button" aria-label="Chaîne précédente"><svg class="ic"><use href="#i-prev"/></svg></button>
+    <button class="icon-btn big" id="tvPlay" type="button" aria-label="Pause"><svg class="ic"><use href="#i-pause"/></svg></button>
+    <button class="icon-btn big" id="tvNext" type="button" aria-label="Chaîne suivante"><svg class="ic"><use href="#i-next"/></svg></button>
+    <button class="icon-btn big" id="tvFull" type="button" aria-label="Plein écran"><svg class="ic"><use href="#i-fullscreen"/></svg></button>
+  </div>
+  <p class="tvp-note" id="tvNote"></p>
 </section>
 
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">

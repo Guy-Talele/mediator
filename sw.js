@@ -1,7 +1,7 @@
 // Médiator : garde l'appli en mémoire pour qu'elle démarre sans réseau.
 // À chaque mise à jour, les fichiers sont rafraîchis en arrière-plan et la nouvelle
 // version s'affiche au lancement suivant. Changez le numéro pour forcer un nettoyage.
-const CACHE = 'mediator-v1';
+const CACHE = 'mediator-v2';
 const FILES = [
   './', 'index.html', 'styles.css', 'app.js', 'engine.js', 'tags.js', 'pitch-worklet.js', 'manifest.json',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',

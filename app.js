@@ -3,7 +3,7 @@ import { readTags, parseLrc, hasStamps } from './tags.js';
 import { Engine, EQ_FREQS, dbToGain, eqResponse } from './engine.js';
 
 // Numéro affiché dans Réglages, À propos : à changer à chaque mise à jour
-const APP_VERSION = 'version 1.2 du 3 décembre 2026';
+const APP_VERSION = 'version 1.3 du 9 décembre 2026';
 
 // ============================================================ Outils
 const $ = (s, r = document) => r.querySelector(s);
@@ -353,7 +353,7 @@ async function closeOverlays() { while (layers.length && layers[layers.length - 
 
 const V = {
   tab: 'library',
-  stacks: { library: [{ v: 'library' }], playlists: [{ v: 'playlists' }], radios: [{ v: 'radios' }], settings: [{ v: 'settings' }] },
+  stacks: { library: [{ v: 'library' }], playlists: [{ v: 'playlists' }], radios: [{ v: 'radios' }], tv: [{ v: 'tv' }], settings: [{ v: 'settings' }] },
   searching: false, search: '', reorder: null,
   radioSel: store.get('radioSel', 'fav'), radioReorder: null
 };
@@ -438,8 +438,17 @@ function markPlaying() {
 }
 function heroActions(ids, context) {
   return h('div', { class: 'hero-actions' },
-    h('button', { class: 'btn primary', type: 'button', onclick: () => playIds(ids, 0, context), disabled: !ids.length }, icon('play'), 'Lire'),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => playIds(ids, 0, context, 'order'), disabled: !ids.length }, icon('play'), 'Lire'),
     h('button', { class: 'btn', type: 'button', onclick: () => playIds(ids, -1, context), disabled: !ids.length }, icon('shuffle'), 'Aléatoire'));
+}
+// Bibliothèque : tout lire dans l’ordre, en aléatoire, et choix de la répétition
+function modeRow(ids, context) {
+  const rp = P.repeat;
+  return h('div', { class: 'mode-row' },
+    h('button', { class: 'btn primary', type: 'button', disabled: !ids.length, onclick: () => playIds(ids, 0, context, 'order') }, icon('play'), 'Tout lire'),
+    h('button', { class: 'btn', type: 'button', disabled: !ids.length, onclick: () => playIds(ids, -1, context) }, icon('shuffle'), 'Aléatoire'),
+    h('button', { class: 'btn rep' + (rp !== 'off' ? ' on' : ''), type: 'button', title: rp === 'all' ? 'Répéter tout' : rp === 'one' ? 'Répéter le titre' : 'Sans répétition', 'aria-label': 'Répétition : ' + (rp === 'all' ? 'tout' : rp === 'one' ? 'le titre' : 'aucune') + '. Touchez pour changer.', onclick: () => { cycleRepeat(); render(); } },
+      icon(rp === 'one' ? 'repeat1' : 'repeat')));
 }
 function albumCard(a) {
   return h('button', { class: 'card', type: 'button', onclick: () => go({ v: 'album', key: a.key }) },
@@ -487,6 +496,7 @@ const VIEWS = {
     const head = h('div', { class: 'lib-head' }, h('div', { class: 'chips', role: 'group', 'aria-label': 'Affichage' },
       subs.map(([k, label]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(S.libSub === k), onclick: () => { S.libSub = k; saveSettings(); render('top'); } }, label))));
     inner.append(head);
+    inner.append(modeRow(sortedTrackIds(), 'Bibliothèque'));
     if (S.libSub === 'albums') {
       inner.append(h('p', { class: 'stat', text: count(L.albums.length, 'album', 'albums') }));
       inner.append(h('div', { class: 'grid' }, L.albums.map(albumCard)));
@@ -598,6 +608,7 @@ const VIEWS = {
   },
 
   radios(inner, top, title, bar) { renderRadios(inner, title, bar); },
+  tv(inner, top, title, bar) { renderTv(inner, title, bar); },
   settings(inner, top, title) { renderSettings(inner, title); }
 };
 
@@ -1030,6 +1041,7 @@ const engine = new Engine();
 const P = {
   source: 'local', queue: [], base: [], index: -1, context: '', shuffle: false, repeat: 'off',
   playing: false, radio: null, radioMode: 'cors', radioRetries: 0, radioState: '',
+  radioPr: Object.assign({ semis: 0, cents: 0, channels: 'stereo' }, store.get('radioPractice', {})),
   radioCtx: { type: 'fav' }, radioSnap: [],
   transitioning: false, prevTime: 0, counted: null, failures: 0,
   loopRt: { count: 0, waiting: false, timer: null }
@@ -1102,6 +1114,7 @@ function applyTrack(t) {
 }
 
 async function play() {
+  tvPauseForAudio();
   if (P.source === 'radio') { if (P.radio) playRadio(P.radio); return; }
   const ready = engine.resume();
   if (!P.queue.length) {
@@ -1164,8 +1177,9 @@ function setQueue(ids, idx, context) {
     P.index = 0;
   } else { P.queue = ids.slice(); P.index = idx; }
 }
-async function playIds(ids, idx, context) {
+async function playIds(ids, idx, context, mode) {
   if (!ids.length) return;
+  if (mode === 'order') P.shuffle = false;     // « Lire » : toujours dans l’ordre
   engine.resume();
   setQueue(ids, idx, context);
   await jump(P.index, true);
@@ -1587,7 +1601,8 @@ function updateNP() {
   }
   $('#npSeek').hidden = !!radio;
   $('#npLive').hidden = !radio;
-  $('#tGuitar').disabled = !!radio;
+  $('#tGuitar').disabled = false;
+  $('#tGuitar').hidden = radio && !radioProcessable();
   if (key !== npShownId) {
     npShownId = key;
     const box = $('#npCover');
@@ -1624,7 +1639,8 @@ function updateControls() {
 }
 function updateTools() {
   const pr = prOf(curTrack());
-  $('#tGuitar').classList.toggle('on', P.source === 'local' && practiceActive(pr));
+  $('#tGuitar').classList.toggle('on', P.source === 'local' ? practiceActive(pr) : radioPracticeActive());
+  $('#tGuitar').hidden = P.source === 'radio' && !radioProcessable();
   $('#tEq').classList.toggle('on', !!S.eq.on);
   $('#tSleep').classList.toggle('on', !!(sleep.until || sleep.eot));
   const ly = $('#tLyrics');
@@ -1641,6 +1657,11 @@ function updateBadges() {
     if (pr.semis || pr.cents) add(pitchLabel(pr.semis, pr.cents), guitarSheet);
     if (pr.channels !== 'stereo') add(CHANNELS.find(c => c[0] === pr.channels)[1], guitarSheet);
     if (loopOn(pr)) add('Boucle ' + fmtTenth(pr.a) + ' à ' + fmtTenth(pr.b), guitarSheet);
+  }
+  if (P.source === 'radio' && radioProcessable()) {
+    const rp = P.radioPr;
+    if (rp.semis || rp.cents) add(pitchLabel(rp.semis, rp.cents), guitarSheet);
+    if (rp.channels !== 'stereo') add(CHANNELS.find(c => c[0] === rp.channels)[1], guitarSheet);
   }
   if (sleep.eot) add('Veille : fin du titre', sleepSheet);
   else if (sleep.until) add('Veille ' + Math.max(1, Math.ceil((sleep.until - Date.now()) / 60000)) + ' min', sleepSheet);
@@ -1937,8 +1958,9 @@ function buildGuitar(body) {
   const scroll = body.scrollTop;
   body.textContent = '';
   const t = curTrack();
-  if (P.source === 'radio' || !t) {
-    body.append(h('p', { class: 'disabled-note', text: 'Les outils de guitare fonctionnent avec les titres de votre bibliothèque, pas avec la radio.' }));
+  if (P.source === 'radio') { buildRadioGuitar(body); body.scrollTop = scroll; return; }
+  if (!t) {
+    body.append(h('p', { class: 'disabled-note', text: 'Lancez un titre de votre bibliothèque pour utiliser les outils de guitare.' }));
     return;
   }
   const pr = practiceOf(t);
@@ -2033,6 +2055,46 @@ function buildGuitar(body) {
     save(); buildGuitar(body); toast('Titre remis à l’original');
   } }, 'Tout remettre à l’original')));
   body.scrollTop = scroll;
+}
+
+// Radio : la transposition et les canaux marchent si le son de la radio passe par le moteur audio.
+// Le tempo et la boucle A-B sont impossibles en direct.
+function radioProcessable() { return P.source === 'radio' && P.radioMode === 'cors' && !!engine.ctx; }
+function radioPracticeActive() { const rp = P.radioPr; return P.source === 'radio' && radioProcessable() && !!(rp.semis || rp.cents || rp.channels !== 'stereo'); }
+function applyRadioPractice() {
+  const rp = P.radioPr;
+  engine.setPitch(rp.semis, rp.cents);
+  engine.setChannelMode(rp.channels);
+}
+function buildRadioGuitar(body) {
+  if (!radioProcessable()) {
+    body.append(h('p', { class: 'disabled-note', text: 'Cette radio ne laisse pas l’appli traiter son son : les outils de guitare ne peuvent pas s’appliquer.' }));
+    return;
+  }
+  const rp = P.radioPr;
+  const save = () => { store.set('radioPractice', rp); applyRadioPractice(); updateBadges(); };
+  body.append(h('p', { class: 'sheet-sub', text: 'Réglages appliqués à toutes les radios, jusqu’à ce que vous les remettiez à l’origine.' }));
+  const pOut = h('output', { text: pitchLabel(rp.semis, rp.cents) });
+  const cOut = h('span', { class: 'val', text: (rp.cents > 0 ? '+' : '') + rp.cents + ' cents' });
+  const cRange = h('input', { type: 'range', min: '-50', max: '50', step: '1', value: String(rp.cents), 'aria-label': 'Accordage fin en cents' });
+  const setPitch = (sm, c) => { rp.semis = clamp(sm, -12, 12); rp.cents = clamp(c, -50, 50); pOut.textContent = pitchLabel(rp.semis, rp.cents); cOut.textContent = (rp.cents > 0 ? '+' : '') + rp.cents + ' cents'; cRange.value = String(rp.cents); save(); };
+  cRange.addEventListener('input', () => setPitch(rp.semis, +cRange.value));
+  const pitchBlock = h('section', { class: 'block' }, h('h3', {}, 'Transposition', pOut),
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'btn small', type: 'button', onclick: () => setPitch(rp.semis - 1, rp.cents) }, '−1 demi-ton'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => setPitch(rp.semis + 1, rp.cents) }, '+1 demi-ton'),
+      h('button', { class: 'btn small ghost', type: 'button', onclick: () => setPitch(0, 0) }, 'Origine')),
+    h('div', { class: 'pre-row' }, h('span', { text: 'Accordage fin' }), cRange, cOut),
+    h('p', { class: 'hint', text: 'Pour jouer dans la tonalité de votre guitare sur ce qui passe à la radio.' }));
+  if (!engine.hasWorklet) pitchBlock.append(h('p', { class: 'hint', text: 'La transposition n’est pas disponible sur cet appareil.' }));
+  body.append(pitchBlock);
+  body.append(h('section', { class: 'block' }, h('h3', {}, 'Canaux'),
+    chipGroup(CHANNELS, rp.channels, v => { rp.channels = v; save(); }, 'Canaux', true),
+    h('p', { class: 'hint', text: '« Voix atténuée » retire en partie ce qui est au centre (souvent la voix) pour jouer par-dessus.' })));
+  body.append(h('section', { class: 'block' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+    Object.assign(rp, { semis: 0, cents: 0, channels: 'stereo' }); save(); buildGuitar(body); toast('Radio remise à l’original');
+  } }, 'Tout remettre à l’original'),
+    h('p', { class: 'hint', text: 'Le tempo, la boucle A-B et les sections ne sont pas possibles en direct : ils restent réservés aux titres de votre bibliothèque.' })));
 }
 
 // ============================================================ Égaliseur
@@ -2558,6 +2620,8 @@ async function playRadio(st, ctx) {
   }
   P.source = 'radio';
   P.radio = st;
+  tvPauseForAudio();
+  applyRadioPractice();
   P.radioRetries = 0;
   P.radioState = 'Connexion…';
   setPlaying(false);
@@ -2571,6 +2635,8 @@ let savedLocalPos = 0;
 function saveStatePos() { savedLocalPos = engine.active.el.currentTime || 0; }
 function startRadioEl(mode) {
   P.radioMode = mode;
+  updateBadges();
+  if (sheet.kind === 'guitar') buildGuitar($('#sheetBody'));
   const a = engine.radioEl, b = engine.radioPlain;
   a.pause(); b.pause();
   const el = mode === 'cors' ? a : b, other = mode === 'cors' ? b : a;
@@ -2657,7 +2723,7 @@ function renderSettings(inner, title) {
         h('button', { class: 'btn', type: 'button', onclick: () => { const inp = $('#jsonIn'); inp.value = ''; inp.click(); } }, icon('import'), 'Restaurer')))));
 
   inner.append(group('À propos',
-    h('div', {}, h('small', { class: 'hint', style: 'margin-top:8px', text: 'Médiator, ' + APP_VERSION + '. Paroles en ligne : LRCLIB. Annuaire des radios : Radio Browser. Police : Bricolage Grotesque (licence libre OFL).' }))));
+    h('div', {}, h('small', { class: 'hint', style: 'margin-top:8px', text: 'Médiator, ' + APP_VERSION + '. Paroles en ligne : LRCLIB. Annuaire des radios : Radio Browser. Annuaire des chaînes de télévision : iptv-org. Lecture vidéo : hls.js (licence Apache 2.0). Police : Bricolage Grotesque (licence libre OFL).' }))));
 }
 async function eraseAll() {
   pause();
@@ -2670,6 +2736,339 @@ async function eraseAll() {
   location.reload();
 }
 
+// ============================================================ Télévision
+// Annuaire : iptv-org, une liste libre et collaborative de liens publics vers des chaînes en direct,
+// classée par pays. Seules les adresses sécurisées (https) sont gardées, les autres ne peuvent pas être lues.
+const TV_BASE = 'https://iptv-org.github.io/iptv/countries/';
+const TV_CODES = ('ad ae af ag al am ao ar at au aw az ba bb bd be bf bg bh bi bj bn bo bq br bs by bz ca cd cg ch ci cl cm cn co cr cu cv cw cy cz de dk do dz ec ee eg eh er es et fi fj fr ge gf gg gh gm gn gp gq gr gt gu gy hk hn hr ht hu id ie il in int iq ir is it jm jo jp ke kg kh km kn kp kr kw kz la lb lc li lk lt lu lv ly ma mc md me mg mk ml mm mn mo mq mr mt mu mv mw mx my mz na nc ne ng ni nl no np nz om pa pe pf pg ph pk pl pr ps pt py qa re ro rs ru rw sa sd se sg si sk sl sm sn so sr sv sx sy td tg th tj tm tn tr tt tw tz ua ug uk us uy uz va vc ve vg vn ws xk ye za zw').split(' ');
+const TV_CATS = {
+  General: 'Généralistes', News: 'Info', Entertainment: 'Divertissement', Movies: 'Films', Series: 'Séries', Kids: 'Jeunesse',
+  Animation: 'Animation', Music: 'Musique', Sports: 'Sport', Documentary: 'Documentaires', Culture: 'Culture', Comedy: 'Humour',
+  Lifestyle: 'Art de vivre', Cooking: 'Cuisine', Travel: 'Voyage', Outdoor: 'Nature', Science: 'Sciences', Education: 'Éducation',
+  Business: 'Économie', Classic: 'Classiques', Family: 'Famille', Religious: 'Religion', Legislative: 'Parlement', Public: 'Service public',
+  Weather: 'Météo', Auto: 'Auto', Relax: 'Détente', Shop: 'Téléachat', Interactive: 'Interactif', Undefined: 'Autres'
+};
+const TV_PAGE = 60;
+const tvCode = c => { c = String(c || '').toLowerCase(); return c === 'gb' ? 'uk' : c; };
+function tvCountryName(code) {
+  if (code === 'int') return 'Chaînes internationales';
+  return countryName(code === 'uk' ? 'GB' : code.toUpperCase());
+}
+const TVS = {
+  country: store.get('tvCountry', null), cat: '', q: '', lists: new Map(), loading: false, error: '', shown: TV_PAGE, box: null, seq: 0,
+  favs: store.get('tvFavs', []),
+  cur: null, list: [], urlIdx: 0, mode: '', hls: null, hlsTried: false, started: false, timer: null, open: false, runSeq: 0
+};
+if (!TVS.country || !TV_CODES.includes(TVS.country)) TVS.country = TV_CODES.includes(tvCode(RS.country)) ? tvCode(RS.country) : 'fr';
+
+// Lecture du format M3U : une ligne #EXTINF (logo, catégories, nom) puis l’adresse du flux.
+function parseM3U(text, code) {
+  const out = new Map();
+  let info = null, needsRef = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#EXTINF')) { info = line; needsRef = /http-referrer="[^"]+"/i.test(line); continue; }
+    if (line.startsWith('#EXTVLCOPT:')) { if (/^#EXTVLCOPT:http-referrer=\S/i.test(line)) needsRef = true; continue; }
+    if (line.startsWith('#')) continue;
+    if (!info) continue;
+    const ext = info; info = null;
+    // Les adresses http et celles qui exigent un site d’origine précis ne peuvent pas être lues ici.
+    if (!/^https:\/\//i.test(line) || /[\[\]{}\s]/.test(line) || needsRef) continue;
+    const attr = k => { const m = ext.match(new RegExp('\\b' + k + '="([^"]*)"', 'i')); return m ? m[1].trim() : ''; };
+    const rawName = ext.replace(/^#EXTINF:-?\d+(\.\d+)?/, '').replace(/\s*[\w-]+="[^"]*"/g, '').replace(/^\s*,/, '').trim();
+    const quality = (rawName.match(/\((\d{3,4})[pi]\)/i) || [])[1] || '';
+    const name = rawName.replace(/\s*\[[^\]]*\]/g, '').replace(/\s*\(\d{3,4}[pi]\)/gi, '').trim();
+    if (!name) continue;
+    const tid = attr('tvg-id');
+    const key = (tid || norm(name)) + '|' + code;
+    const ch = out.get(key);
+    if (ch) { if (!ch.urls.includes(line)) ch.urls.push(line); continue; }
+    const cats = attr('group-title').split(';').map(s => s.trim()).filter(c => c && c !== 'Undefined');
+    let logo = attr('tvg-logo');
+    if (!/^https:\/\//i.test(logo)) logo = '';
+    out.set(key, {
+      id: 'tv:' + key, name, logo, cats, urls: [line], country: code, quality: quality ? quality + 'p' : '',
+      geo: /\[Geo-blocked\]/i.test(rawName), part: /\[Not 24\/7\]/i.test(rawName)
+    });
+  }
+  return [...out.values()].sort((a, b) => collator.compare(a.name, b.name));
+}
+async function loadTvCountry(code) {
+  if (TVS.lists.has(code)) return TVS.lists.get(code);
+  const r = await fetch(TV_BASE + code + '.m3u', { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const list = parseM3U(await r.text(), code);
+  TVS.lists.set(code, list);
+  return list;
+}
+async function showTvCountry() {
+  const seq = ++TVS.seq;
+  TVS.shown = TV_PAGE;
+  if (!TVS.lists.has(TVS.country)) {
+    TVS.loading = true; TVS.error = '';
+    renderTvResults();
+    try { await loadTvCountry(TVS.country); }
+    catch (e) { if (seq === TVS.seq) TVS.error = navigator.onLine === false ? 'Pas de connexion internet : la liste des chaînes ne peut pas être chargée.' : 'La liste des chaînes n’a pas pu être chargée. Réessayez dans un moment.'; }
+    if (seq !== TVS.seq) return;
+    TVS.loading = false;
+  }
+  renderTvResults();
+}
+function tvFiltered() {
+  const list = TVS.lists.get(TVS.country) || [];
+  const q = norm(TVS.q);
+  return list.filter(c => (!TVS.cat || c.cats.includes(TVS.cat)) && (!q || norm(c.name).includes(q)));
+}
+const isTvFav = ch => TVS.favs.some(c => c.id === ch.id);
+function toggleTvFav(ch) {
+  const i = TVS.favs.findIndex(c => c.id === ch.id);
+  if (i >= 0) { TVS.favs.splice(i, 1); toast('Retirée des chaînes favorites'); }
+  else {
+    TVS.favs.push({ id: ch.id, name: ch.name, logo: ch.logo, cats: ch.cats, urls: ch.urls.slice(), country: ch.country, quality: ch.quality, geo: ch.geo, part: ch.part });
+    toast('Ajoutée aux chaînes favorites');
+  }
+  store.set('tvFavs', TVS.favs);
+  updateTvPlayer();
+  if (V.tab === 'tv') render();
+}
+function tvLogo(ch) {
+  const box = h('span', { class: 'rlogo', 'aria-hidden': 'true' });
+  box.textContent = initialOf(ch.name);
+  box.style.background = phStyle(ch.name);
+  if (ch.logo) {
+    const img = new Image();
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.loading = 'lazy';
+    img.onerror = () => img.remove();
+    img.src = ch.logo;
+    box.append(img);
+  }
+  return box;
+}
+const tvSub = ch => [ch.cats.map(c => TV_CATS[c] || c).join(', '), ch.quality].filter(Boolean).join(', ');
+function tvRow(ch, list) {
+  const fav = isTvFav(ch);
+  const tags = [ch.geo && 'Limitée à son pays', ch.part && 'Pas en continu'].filter(Boolean);
+  return h('li', { class: 'rrow tvrow' + (TVS.open && TVS.cur && TVS.cur.id === ch.id ? ' playing' : '') },
+    h('button', { class: 'trow-main', type: 'button', onclick: () => tvPlay(ch, list) }, tvLogo(ch),
+      h('span', { class: 'ttext' }, h('span', { class: 'ttitle', text: ch.name }),
+        h('span', { class: 'tsub', text: tvSub(ch) || (ch.country === 'int' ? 'Internationale' : tvCountryName(ch.country)) }),
+        tags.length ? h('span', { class: 'tv-tags' }, tags.map(t => h('span', { class: 'tv-tag', text: t }))) : null),
+      h('span', { class: 'tdur' })),
+    h('button', { class: 'icon-btn fav', type: 'button', 'aria-pressed': String(fav), 'aria-label': fav ? 'Retirer ' + ch.name + ' des chaînes favorites' : 'Ajouter ' + ch.name + ' aux chaînes favorites', onclick: () => toggleTvFav(ch) }, icon(fav ? 'star-fill' : 'star')));
+}
+function fillTvCountrySelect(sel) {
+  const opt = c => h('option', { value: c }, tvCountryName(c));
+  const franco = ['fr', 'be', 'ch', 'ca', 'lu', 'mc'];
+  const others = TV_CODES.filter(c => c !== 'int' && !franco.includes(c)).sort((a, b) => collator.compare(tvCountryName(a), tvCountryName(b)));
+  sel.append(h('optgroup', { label: 'Pays francophones' }, franco.map(opt)),
+    h('optgroup', { label: 'Monde' }, opt('int')),
+    h('optgroup', { label: 'Autres pays, de A à Z (' + others.length + ')' }, others.map(opt)));
+  sel.value = TVS.country;
+}
+function renderTv(inner, title) {
+  title.textContent = 'Télévision';
+  inner.append(h('h2', { class: 'sec-h', style: 'margin-top:4px', text: 'Mes chaînes' }));
+  if (TVS.favs.length) inner.append(h('ul', { class: 'tracks' }, TVS.favs.map(ch => tvRow(ch, TVS.favs))));
+  else inner.append(h('p', { class: 'note', text: 'Touchez l’étoile d’une chaîne pour la garder ici.' }));
+  inner.append(h('h2', { class: 'sec-h', text: 'Trouver une chaîne' }));
+  const q = h('input', { class: 'field', type: 'search', placeholder: 'Nom de la chaîne', value: TVS.q, 'aria-label': 'Nom de la chaîne', enterkeyhint: 'search' });
+  const country = h('select', { class: 'field', 'aria-label': 'Pays' });
+  fillTvCountrySelect(country);
+  const form = h('form', { class: 'radio-search', role: 'search' }, h('div', { class: 'row' }, q, country));
+  form.addEventListener('submit', e => { e.preventDefault(); TVS.q = q.value; q.blur(); TVS.shown = TV_PAGE; renderTvResults(); });
+  country.addEventListener('change', () => { TVS.country = country.value; TVS.cat = ''; store.set('tvCountry', TVS.country); showTvCountry(); });
+  let t = null;
+  q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { TVS.q = q.value; TVS.shown = TV_PAGE; renderTvResults(); }, 250); });
+  inner.append(form);
+  TVS.box = h('div');
+  inner.append(TVS.box);
+  if (!TVS.lists.has(TVS.country) && !TVS.loading) showTvCountry(); else renderTvResults();
+  inner.append(h('p', { class: 'note', text: 'Annuaire : iptv-org, une liste libre de liens publics vers des chaînes en direct. Seules les chaînes diffusées en adresse sécurisée (https) sont proposées. Certaines ne marchent que depuis leur pays, d’autres ne diffusent pas en continu ou s’arrêtent sans prévenir ; les grandes chaînes peuvent manquer.' }));
+}
+function renderTvResults() {
+  const box = TVS.box;
+  if (!box) return;
+  box.textContent = '';
+  if (TVS.loading) { box.append(h('p', { class: 'note', text: 'Chargement des chaînes…' })); return; }
+  const all = TVS.lists.get(TVS.country);
+  if (!all) {
+    if (TVS.error) box.append(h('p', { class: 'note', text: TVS.error }), h('button', { class: 'btn', type: 'button', onclick: () => showTvCountry(), text: 'Réessayer' }));
+    return;
+  }
+  const counts = new Map();
+  for (const c of all) for (const k of c.cats) counts.set(k, (counts.get(k) || 0) + 1);
+  if (TVS.cat && !counts.has(TVS.cat)) TVS.cat = '';
+  const cats = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a));
+  const chip = (k, label, n) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(TVS.cat === k), onclick: () => { TVS.cat = k; TVS.shown = TV_PAGE; renderTvResults(); } }, label, h('span', { class: 'chip-n', text: nf.format(n) }));
+  if (cats.length) {
+    const row = h('div', { class: 'chips tv-cats', role: 'group', 'aria-label': 'Catégorie' }, chip('', 'Toutes', all.length), cats.map(k => chip(k, TV_CATS[k] || k, counts.get(k))));
+    box.append(row);
+    requestAnimationFrame(() => { const on = row.querySelector('[aria-pressed="true"]'); if (on && on.offsetLeft > row.clientWidth - 40) row.scrollLeft = on.offsetLeft - 16; });
+  }
+  const list = tvFiltered();
+  if (!list.length) { box.append(h('p', { class: 'note', text: all.length ? 'Aucune chaîne ne correspond. Essayez un autre nom ou une autre catégorie.' : 'Aucune chaîne lisible pour ce pays.' })); return; }
+  const shown = list.slice(0, TVS.shown);
+  box.append(h('p', { class: 'stat', text: count(list.length, 'chaîne', 'chaînes') + (shown.length < list.length ? ', ' + nf.format(shown.length) + ' affichées' : '') }));
+  box.append(h('ul', { class: 'tracks' }, shown.map(ch => tvRow(ch, list))));
+  if (shown.length < list.length) box.append(h('div', { class: 'more-row' }, h('button', { class: 'btn', type: 'button', onclick: () => { TVS.shown += TV_PAGE; renderTvResults(); }, text: 'Afficher plus de chaînes' })));
+}
+
+// ---------- Lecteur vidéo
+const tvVideo = () => $('#tvVideo');
+let hlsReady = null;
+function loadHls() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (!hlsReady) hlsReady = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'hls.light.min.js';
+    s.onload = () => (window.Hls ? res(window.Hls) : rej(new Error('hls')));
+    s.onerror = () => { hlsReady = null; rej(new Error('hls')); };
+    document.head.append(s);
+  });
+  return hlsReady;
+}
+function tvSetState(text) { $('#tvState').textContent = text || ''; }
+function tvPlay(ch, list) {
+  if (P.playing) pause();          // la musique ou la radio s’arrête pendant la télévision
+  TVS.cur = ch;
+  TVS.list = (list || [ch]).slice();
+  TVS.urlIdx = 0;
+  if (!TVS.open) openTvPlayer();
+  tvStart();
+  if (V.tab === 'tv') render();
+}
+function tvStart(forceHls) {
+  tvStopStream();
+  const run = ++TVS.runSeq;
+  const v = tvVideo(), url = TVS.cur.urls[TVS.urlIdx];
+  TVS.started = false;
+  TVS.hlsTried = !!forceHls;
+  const looksHls = !/\.(mp4|webm|mkv|mov)(\?|$)/i.test(url);
+  const native = !!v.canPlayType('application/vnd.apple.mpegurl');
+  updateTvPlayer();
+  tvSetState('Connexion…');
+  TVS.timer = setTimeout(() => { if (run === TVS.runSeq && !TVS.started) tvFail(run, 'délai'); }, 20000);
+  if (looksHls && (forceHls || !native)) {
+    TVS.mode = 'hls';
+    TVS.hlsTried = true;
+    loadHls().then(Hls => {
+      if (run !== TVS.runSeq) return;
+      if (!Hls.isSupported()) { tvFail(run, 'hls absent'); return; }
+      const hls = new Hls({ maxBufferLength: 20, backBufferLength: 10, enableWorker: true, lowLatencyMode: false });
+      TVS.hls = hls;
+      hls.on(Hls.Events.ERROR, (e, d) => { if (d && d.fatal && run === TVS.runSeq) tvFail(run, d.details || 'hls'); });
+      hls.loadSource(url);
+      hls.attachMedia(v);
+      v.play().catch(e => tvPlayRefused(run, e));
+    }).catch(() => tvFail(run, 'hls indisponible'));
+  } else {
+    TVS.mode = 'native';
+    v.src = url;
+    v.play().catch(e => tvPlayRefused(run, e));
+  }
+}
+function tvPlayRefused(run, e) {
+  if (run !== TVS.runSeq) return;
+  if (e && e.name === 'NotAllowedError') { tvSetState('Touchez Lecture pour démarrer'); clearTimeout(TVS.timer); updateTvPlayer(); }
+}
+// Un flux ne répond pas : autre méthode de lecture, puis autre adresse de la même chaîne, puis message.
+function tvFail(run, why) {
+  if (run !== TVS.runSeq || !TVS.cur) return;
+  const url = TVS.cur.urls[TVS.urlIdx];
+  if (!TVS.hlsTried && !TVS.started && !/\.(mp4|webm|mkv|mov)(\?|$)/i.test(url)) { tvStart(true); return; }
+  if (TVS.urlIdx < TVS.cur.urls.length - 1) { TVS.urlIdx++; tvStart(); return; }
+  tvStopStream();
+  tvSetState(TVS.cur.geo ? 'Cette chaîne ne répond pas. Elle n’est peut-être visible que depuis son pays.' : 'Cette chaîne ne répond pas pour le moment. Essayez-en une autre.');
+  updateTvPlayer();
+}
+function tvStopStream() {
+  clearTimeout(TVS.timer);
+  if (TVS.hls) { try { TVS.hls.destroy(); } catch (e) { /* déjà arrêté */ } TVS.hls = null; }
+  const v = tvVideo();
+  v.pause();
+  if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); }
+}
+function tvStep(dir) {
+  if (!TVS.cur || TVS.list.length < 2) return;
+  const i = TVS.list.findIndex(c => c.id === TVS.cur.id);
+  TVS.cur = TVS.list[(i + dir + TVS.list.length) % TVS.list.length];
+  TVS.urlIdx = 0;
+  tvStart();
+  if (V.tab === 'tv') render();
+}
+function updateTvPlayer() {
+  const ch = TVS.cur;
+  if (!ch) return;
+  const v = tvVideo();
+  $('#tvName').textContent = ch.name;
+  const alt = TVS.cur.urls.length > 1 ? 'source ' + (TVS.urlIdx + 1) + ' sur ' + TVS.cur.urls.length : '';
+  $('#tvSub').textContent = [tvSub(ch), ch.country === 'int' ? '' : tvCountryName(ch.country), alt].filter(Boolean).join(' · ');
+  const fav = isTvFav(ch), fb = $('#tvFav');
+  fb.setAttribute('aria-pressed', String(fav));
+  fb.setAttribute('aria-label', fav ? 'Retirer des chaînes favorites' : 'Ajouter aux chaînes favorites');
+  setIcon(fb, fav ? 'star-fill' : 'star');
+  const playing = !v.paused && !!(v.getAttribute('src') || TVS.hls);
+  const pb = $('#tvPlay');
+  pb.setAttribute('aria-label', playing ? 'Pause' : 'Lecture');
+  setIcon(pb, playing ? 'pause' : 'play');
+  $('#tvPrev').disabled = $('#tvNext').disabled = TVS.list.length < 2;
+  $('#tvNote').textContent = ch.part ? 'Cette chaîne ne diffuse pas en continu : un écran noir peut simplement vouloir dire qu’elle est à l’arrêt.' : '';
+}
+function openTvPlayer() {
+  const el = $('#tvp');
+  TVS.open = true;
+  el.hidden = false;
+  el.setAttribute('aria-hidden', 'false');
+  $('.app').inert = true;
+  pushLayer('tv', closeTvNow);
+  requestAnimationFrame(() => $('#tvClose').focus({ preventScroll: true }));
+}
+function closeTvNow() {
+  TVS.open = false;
+  tvStopStream();
+  tvSetState('');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  const el = $('#tvp');
+  el.hidden = true;
+  el.setAttribute('aria-hidden', 'true');
+  $('.app').inert = false;
+  if (V.tab === 'tv') render();
+}
+// La musique ou la radio reprend : la télévision se ferme.
+function tvPauseForAudio() { if (TVS.open) popLayer(); }
+function tvToggleFull() {
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  const box = $('#tvScreen');
+  if (!box.requestFullscreen) return;
+  box.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+    try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* rotation non pilotable */ }
+  }).catch(() => {});
+}
+(function wireTv() {
+  const v = tvVideo();
+  v.addEventListener('playing', () => { if (!TVS.open) return; TVS.started = true; clearTimeout(TVS.timer); tvSetState(''); updateTvPlayer(); });
+  v.addEventListener('waiting', () => { if (TVS.open && TVS.started) tvSetState('Mise en mémoire…'); });
+  v.addEventListener('pause', () => { if (TVS.open) updateTvPlayer(); });
+  v.addEventListener('play', () => { if (TVS.open) { if (P.playing) pause(); updateTvPlayer(); } });
+  v.addEventListener('error', () => { if (TVS.open && TVS.mode === 'native' && v.getAttribute('src')) tvFail(TVS.runSeq, 'lecteur'); });
+  $('#tvClose').addEventListener('click', () => popLayer());
+  $('#tvFav').addEventListener('click', () => { if (TVS.cur) toggleTvFav(TVS.cur); });
+  $('#tvPrev').addEventListener('click', () => tvStep(-1));
+  $('#tvNext').addEventListener('click', () => tvStep(1));
+  $('#tvFull').addEventListener('click', tvToggleFull);
+  $('#tvPlay').addEventListener('click', () => {
+    if (!TVS.cur) return;
+    if (!v.getAttribute('src') && !TVS.hls) { TVS.urlIdx = 0; tvStart(); return; }
+    if (v.paused) v.play().catch(() => {}); else v.pause();
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) { try { screen.orientation.unlock(); } catch (e) { /* rien à libérer */ } }
+  });
+})();
+
 // ============================================================ Sauvegarde et restauration
 const sig = t => ({ title: t.title, artist: t.artist || '', duration: Math.round(t.duration || 0) });
 async function exportBackup() {
@@ -2681,7 +3080,8 @@ async function exportBackup() {
     favorites: [...L.tracks.values()].filter(t => t.fav).map(sig),
     practice: [...L.tracks.values()].filter(t => t.practice).map(t => Object.assign(sig(t), { practice: t.practice, lyricsOffset: t.lyricsOffset || 0 })),
     radios: [...L.radios.values()],
-    radioLists: [...L.radioLists.values()]
+    radioLists: [...L.radioLists.values()],
+    tvFavs: TVS.favs
   };
   const d = new Date();
   const name = 'mediator-sauvegarde-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
@@ -2717,6 +3117,11 @@ async function importBackup(file) {
   for (const s of data.favorites || []) { const t = find(s); if (t && !t.fav) { t.fav = true; t.favAt = Date.now(); saveTrack(t); fav++; } }
   for (const s of data.practice || []) { const t = find(s); if (t) { t.practice = s.practice; t.lyricsOffset = s.lyricsOffset || 0; saveTrack(t); pr++; } }
   for (const r of data.radios || []) { if (r && r.id && r.url && !L.radios.has(r.id)) { L.radios.set(r.id, r); await db.put('radios', r); rad++; } }
+  if (Array.isArray(data.tvFavs)) {
+    const have = new Set(TVS.favs.map(c => c.id));
+    for (const c of data.tvFavs) if (c && c.id && Array.isArray(c.urls) && !have.has(c.id)) { TVS.favs.push(c); have.add(c.id); }
+    store.set('tvFavs', TVS.favs);
+  }
   for (const l of data.radioLists || []) {
     if (!l || !l.id || !Array.isArray(l.stations) || L.radioLists.has(l.id)) continue;
     const rec = { id: String(l.id), name: String(l.name || 'Playlist de radios'), stations: l.stations.filter(x => x && x.id && /^https:\/\//i.test(x.url || '')).map(stationCopy), createdAt: l.createdAt || Date.now(), updatedAt: Date.now() };
