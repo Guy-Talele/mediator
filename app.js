@@ -3,7 +3,7 @@ import { readTags, parseLrc, hasStamps } from './tags.js';
 import { Engine, EQ_FREQS, dbToGain, eqResponse } from './engine.js';
 
 // Numéro affiché dans Réglages, À propos : à changer à chaque mise à jour
-const APP_VERSION = 'version 1.4 du 9 décembre 2026';
+const APP_VERSION = 'version 1.5 du 9 décembre 2026';
 
 // ============================================================ Outils
 const $ = (s, r = document) => r.querySelector(s);
@@ -2821,7 +2821,15 @@ function tvFiltered() {
   return list.filter(c => (!TVS.cat || c.cats.includes(TVS.cat)) && (!q || norm(c.name).includes(q)));
 }
 const isTvFav = ch => TVS.favs.some(c => c.id === ch.id);
-const tvCopy = ch => ({ id: ch.id, name: ch.name, logo: ch.logo, cats: (ch.cats || []).slice(), urls: ch.urls.slice(), country: ch.country, quality: ch.quality, geo: !!ch.geo, part: !!ch.part });
+const tvCopy = ch => ch.official
+  ? { id: ch.id, name: ch.name, official: true, url: ch.url, what: ch.what, country: ch.country, cats: [], urls: [] }
+  : { id: ch.id, name: ch.name, logo: ch.logo, cats: (ch.cats || []).slice(), urls: ch.urls.slice(), country: ch.country, quality: ch.quality, geo: !!ch.geo, part: !!ch.part };
+// Raccourci vers un site officiel : il s’ouvre dans le navigateur (ou l’appli de la chaîne), pas dans le lecteur.
+function tvOpenOfficial(ch) {
+  if (P.playing) pause();
+  window.open(ch.url, '_blank', 'noopener');
+}
+const tvPlayable = list => (list || []).filter(c => !c.official);
 function toggleTvFav(ch) {
   const i = TVS.favs.findIndex(c => c.id === ch.id);
   if (i >= 0) { TVS.favs.splice(i, 1); toast('Retirée des chaînes favorites'); }
@@ -2867,10 +2875,11 @@ function moveInTvList(l, i, dir) {
 function tvMenu(ch, list, listId) {
   const fav = isTvFav(ch);
   openSheet(ch.name, body => {
-    const sub = [tvSub(ch), ch.country === 'int' ? '' : tvCountryName(ch.country)].filter(Boolean).join(', ');
+    const sub = ch.official ? ch.what : [tvSub(ch), ch.country === 'int' ? '' : tvCountryName(ch.country)].filter(Boolean).join(', ');
     if (sub) body.append(h('p', { class: 'sheet-sub', text: sub }));
     body.append(menu([
-      !TVS.open && { icon: 'play', label: 'Regarder', run: async () => { await closeSheet(); tvPlay(ch, list); } },
+      ch.official && { icon: 'external', label: 'Ouvrir le site officiel', run: async () => { tvOpenOfficial(ch); await closeSheet(); } },
+      !ch.official && !TVS.open && { icon: 'play', label: 'Regarder', run: async () => { await closeSheet(); tvPlay(ch, list); } },
       { icon: 'playlist', label: 'Ajouter à une playlist de chaînes', run: () => tvListPicker(ch) },
       listId && { icon: 'close', label: 'Retirer de cette playlist', run: async () => { await closeSheet(); removeFromTvList(listId, ch.id); } },
       { icon: fav ? 'star-fill' : 'star', label: fav ? 'Retirer des favorites' : 'Ajouter aux favorites', run: async () => { await closeSheet(); toggleTvFav(ch); } }
@@ -2924,7 +2933,7 @@ function newTvListSheet() {
 function tvListMenu(l) {
   openSheet(l.name, body => {
     body.append(menu([
-      l.items.length && { icon: 'play', label: 'Regarder la playlist', run: async () => { await closeSheet(); tvPlay(l.items[0], l.items); } },
+      tvPlayable(l.items).length && { icon: 'play', label: 'Regarder la playlist', run: async () => { await closeSheet(); tvPlay(tvPlayable(l.items)[0], l.items); } },
       { icon: 'edit', label: 'Renommer', run: () => renameTvListSheet(l) },
       l.items.length > 1 && { icon: 'sort', label: 'Changer l’ordre des chaînes', run: async () => { TVS.reorder = l.id; await closeSheet(); render(); } },
       { icon: 'trash', label: 'Supprimer la playlist', confirm: 'Confirmer la suppression', danger: true, run: async () => {
@@ -2951,7 +2960,7 @@ function renderTvList(inner, l) {
   inner.append(h('div', { class: 'stat-row' },
     h('p', { class: 'stat', text: count(n, 'chaîne', 'chaînes') }),
     h('div', { class: 'rl-actions' },
-      h('button', { class: 'btn primary small', type: 'button', disabled: !n, onclick: () => tvPlay(l.items[0], l.items) }, icon('play'), 'Regarder'),
+      h('button', { class: 'btn primary small', type: 'button', disabled: !tvPlayable(l.items).length, onclick: () => tvPlay(tvPlayable(l.items)[0], l.items) }, icon('play'), 'Regarder'),
       iconBtn('more', 'Options de la playlist ' + l.name, () => tvListMenu(l)))));
   if (!n) { inner.append(h('p', { class: 'note', text: 'Playlist vide. Ajoutez-y des chaînes avec le bouton ⋯ d’une chaîne (dans vos favorites ou dans la liste du pays), puis « Ajouter à une playlist de chaînes ».' })); return; }
   if (TVS.reorder === l.id) {
@@ -2967,16 +2976,9 @@ function renderTvList(inner, l) {
 }
 // Chaînes absentes de l’annuaire : leur diffuseur les réserve à son propre site ou à son appli.
 const TV_OFFICIAL = [
-  { country: 'fr', name: 'Arte', what: 'Direct gratuit, sans compte, sur le site d’Arte (ou dans l’appli ARTE TV).', url: 'https://www.arte.tv/fr/direct/', keys: ['arte'] },
-  { country: 'be', name: 'RTBF Auvio : La Une, Tipik, La Trois', what: 'Direct sur Auvio, avec un compte gratuit ; certains programmes sont réservés à la Belgique.', url: 'https://auvio.rtbf.be/direct', keys: ['rtbf', 'auvio', 'la une', 'tipik', 'la trois'] }
+  { id: 'off:arte', official: true, country: 'fr', name: 'Arte', what: 'Direct gratuit, sans compte, sur le site d’Arte (ou dans l’appli ARTE TV).', url: 'https://www.arte.tv/fr/direct/', keys: ['arte'], cats: [], urls: [] },
+  { id: 'off:auvio', official: true, country: 'be', name: 'RTBF Auvio : La Une, Tipik, La Trois', what: 'Direct sur Auvio, avec un compte gratuit ; certains programmes sont réservés à la Belgique.', url: 'https://auvio.rtbf.be/direct', keys: ['rtbf', 'auvio', 'la une', 'tipik', 'la trois'], cats: [], urls: [] }
 ];
-function tvOfficialRow(o) {
-  return h('li', { class: 'rrow tvrow official' },
-    h('a', { class: 'trow-main', href: o.url, target: '_blank', rel: 'noopener' },
-      h('span', { class: 'rlogo', 'aria-hidden': 'true', style: 'background:' + phStyle(o.name) }, initialOf(o.name)),
-      h('span', { class: 'ttext' }, h('span', { class: 'ttitle', text: o.name }), h('span', { class: 'tsub', text: o.what })),
-      h('span', { class: 'tdur' }, icon('external'))));
-}
 function tvLogo(ch) {
   const box = h('span', { class: 'rlogo', 'aria-hidden': 'true' });
   box.textContent = initialOf(ch.name);
@@ -2996,12 +2998,17 @@ const tvSub = ch => [ch.cats.map(c => TV_CATS[c] || c).join(', '), ch.quality].f
 function tvRow(ch, list, listId) {
   const fav = isTvFav(ch);
   const tags = [ch.geo && 'Limitée à son pays', ch.part && 'Pas en continu'].filter(Boolean);
-  return h('li', { class: 'rrow tvrow' + (TVS.open && TVS.cur && TVS.cur.id === ch.id ? ' playing' : '') },
-    h('button', { class: 'trow-main', type: 'button', onclick: () => tvPlay(ch, list) }, tvLogo(ch),
-      h('span', { class: 'ttext' }, h('span', { class: 'ttitle', text: ch.name }),
-        h('span', { class: 'tsub', text: tvSub(ch) || (ch.country === 'int' ? 'Internationale' : tvCountryName(ch.country)) }),
-        tags.length ? h('span', { class: 'tv-tags' }, tags.map(t => h('span', { class: 'tv-tag', text: t }))) : null),
-      h('span', { class: 'tdur' })),
+  const main = ch.official
+    ? h('a', { class: 'trow-main', href: ch.url, target: '_blank', rel: 'noopener', onclick: () => { if (P.playing) pause(); } }, tvLogo(ch),
+        h('span', { class: 'ttext' }, h('span', { class: 'ttitle', text: ch.name }), h('span', { class: 'tsub', text: ch.what })),
+        h('span', { class: 'tdur', title: 'S’ouvre sur le site officiel' }, icon('external')))
+    : h('button', { class: 'trow-main', type: 'button', onclick: () => tvPlay(ch, list) }, tvLogo(ch),
+        h('span', { class: 'ttext' }, h('span', { class: 'ttitle', text: ch.name }),
+          h('span', { class: 'tsub', text: tvSub(ch) || (ch.country === 'int' ? 'Internationale' : tvCountryName(ch.country)) }),
+          tags.length ? h('span', { class: 'tv-tags' }, tags.map(t => h('span', { class: 'tv-tag', text: t }))) : null),
+        h('span', { class: 'tdur' }));
+  return h('li', { class: 'rrow tvrow' + (ch.official ? ' official' : '') + (TVS.open && TVS.cur && TVS.cur.id === ch.id ? ' playing' : '') },
+    main,
     h('button', { class: 'icon-btn fav', type: 'button', 'aria-pressed': String(fav), 'aria-label': fav ? 'Retirer ' + ch.name + ' des chaînes favorites' : 'Ajouter ' + ch.name + ' aux chaînes favorites', onclick: () => toggleTvFav(ch) }, icon(fav ? 'star-fill' : 'star')),
     iconBtn('more', 'Options pour ' + ch.name, () => tvMenu(ch, list, listId), { class: 'icon-btn rmore' }));
 }
@@ -3066,7 +3073,7 @@ function renderTvResults() {
   const list = tvFiltered();
   const q = norm(TVS.q).trim();
   const official = TV_OFFICIAL.filter(o => q ? o.keys.some(k => k.includes(q) || q.includes(k)) : o.country === TVS.country);
-  const officialBox = () => official.length ? [h('h3', { class: 'sub-h', text: q ? 'Sur son site officiel' : 'Aussi sur leur site officiel' }), h('ul', { class: 'tracks' }, official.map(tvOfficialRow))] : [];
+  const officialBox = () => official.length ? [h('h3', { class: 'sub-h', text: q ? 'Sur son site officiel' : 'Aussi sur leur site officiel' }), h('ul', { class: 'tracks' }, official.map(o => tvRow(o, null)))] : [];
   if (!list.length) {
     box.append(h('p', { class: 'note', text: all.length ? 'Aucune chaîne ne correspond dans la liste de ce pays.' : 'Aucune chaîne lisible pour ce pays.' }), ...officialBox());
     return;
@@ -3096,6 +3103,7 @@ function loadHls() {
 function tvSetState(text) { $('#tvState').textContent = text || ''; }
 // Les liens des chaînes changent souvent : on reprend ceux de l’annuaire quand il est chargé.
 function tvFreshOf(ch) {
+  if (ch.official) return ch;
   const l = TVS.lists.get(ch.country);
   const f = l && l.find(c => c.id === ch.id);
   if (!f) return ch;
@@ -3107,11 +3115,13 @@ function tvFreshOf(ch) {
   return f;
 }
 function tvPlay(ch, list) {
+  if (ch.official) { tvOpenOfficial(ch); return; }
   if (P.playing) pause();          // la musique ou la radio s’arrête pendant la télévision
   ch = tvFreshOf(ch);
   TVS.refreshed = TVS.lists.has(ch.country);
   TVS.cur = ch;
-  TVS.list = (list || [ch]).slice();
+  TVS.list = tvPlayable(list || [ch]);
+  if (!TVS.list.some(c => c.id === ch.id)) TVS.list.unshift(ch);
   TVS.urlIdx = 0;
   if (!TVS.open) openTvPlayer();
   tvStart();
